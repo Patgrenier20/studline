@@ -1,3 +1,4 @@
+import { connectIntersections } from "../core/topology";
 import { cloudEnabled, saveCloud } from "../storage/cloud";
 import { useWorkspace } from "./workspace";
 import { checkLayerEdits } from "../core/layers";
@@ -19,7 +20,7 @@ import {
   redo,
 } from "../core/history";
 import { activeProject, saveProject } from "../storage/projects";
-import { inches } from "../core/units";
+
 import { deleteOpening } from "../core/openings";
 import type { EditAnchor } from "../core/wallEditing";
 export type Tool = "select" | "wall" | "door" | "window" | "pan" | "measure";
@@ -55,6 +56,7 @@ interface EditorState {
   moveMode: "parallel" | "free";
   editAnchor: EditAnchor;
   defaults: Pick<Wall, "height" | "thickness" | "material">;
+  wallType: "exterior" | "interior" | "divider";
   cursor: Point;
   snapKind: string;
   notice: string;
@@ -84,12 +86,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   selected: null,
   specification: null,
   tool: "select",
+  wallType: useWorkspace.getState().defaultWallType,
   view: "plan",
-  grid: inches(6),
-  showGrid: true,
-  snap: true,
-  ortho: true,
-  dimensions: true,
+  grid: useWorkspace.getState().grid,
+  showGrid: useWorkspace.getState().showGrid,
+  snap: useWorkspace.getState().snap,
+  ortho: useWorkspace.getState().ortho,
+  dimensions: useWorkspace.getState().dimensions,
   constrainEdits: true,
   moveMode: "parallel",
   editAnchor: "start",
@@ -100,10 +103,26 @@ export const useEditor = create<EditorState>((set, get) => ({
   saveError: null,
   fitToken: 0,
   revision: 0,
-  set,
+  set: (patch) => {
+    set(patch);
+    if (patch.wallType)
+      useWorkspace.getState().set({ defaultWallType: patch.wallType });
+    const settings: Partial<import("./workspace").WorkspacePreferences> = {};
+    for (const key of [
+      "grid",
+      "showGrid",
+      "snap",
+      "ortho",
+      "dimensions",
+    ] as const)
+      if (patch[key] !== undefined)
+        Object.assign(settings, { [key]: patch[key] });
+    if (Object.keys(settings).length) useWorkspace.getState().set(settings);
+  },
   commit: (next, label) => {
     try {
       const s = get();
+      next = connectIntersections(next);
       checkLayerEdits(s.project, next, useWorkspace.getState().layers);
       const result = execute(s.history, s.project, next, label);
       set({
@@ -141,7 +160,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       tool: "select",
       view: "plan",
       saveError: persistOnOpen ? persist(project) : null,
-      defaults: project.setup ? {...DEFAULT_WALL, height:project.setup.wallHeight,thickness:project.setup.wallThickness} : DEFAULT_WALL,
+      defaults: project.setup
+        ? {
+            ...DEFAULT_WALL,
+            height: project.setup.wallHeight,
+            thickness: project.setup.wallThickness,
+          }
+        : DEFAULT_WALL,
       fitToken: s.fitToken + 1,
       revision: s.revision + 1,
       notice: `Opened ${project.name}`,
@@ -198,7 +223,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const error = persist(s.project);
     set({
       saveError: error,
-      notice: error || (cloudEnabled() ? "Saving to account…" : "Project saved in this browser."),
+      notice:
+        error ||
+        (cloudEnabled()
+          ? "Saving to account…"
+          : "Project saved in this browser."),
     });
   },
 }));

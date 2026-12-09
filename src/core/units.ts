@@ -7,11 +7,17 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** Bare numbers mean inches. Feet require ft or a prime. Rounded once at the boundary. */
 export function parseImperial(input: string): number {
-  const metric=input.trim().toLowerCase().match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(mm|cm|m)$/);
-  if(metric) {
-    const millimeters=Number(metric[1])*(metric[2]==="m"?1000:metric[2]==="cm"?10:1);
-    const ticks=Math.round(millimeters/25.4*TICKS_PER_INCH);
-    if(!Number.isSafeInteger(ticks)||Math.abs(ticks)>feet(10000)) throw new Error("Dimension is outside the 10,000-foot workspace.");
+  const metric = input
+    .trim()
+    .toLowerCase()
+    .match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(mm|cm|m)$/);
+  if (metric) {
+    const millimeters =
+      Number(metric[1]) *
+      (metric[2] === "m" ? 1000 : metric[2] === "cm" ? 10 : 1);
+    const ticks = Math.round((millimeters / 25.4) * TICKS_PER_INCH);
+    if (!Number.isSafeInteger(ticks) || Math.abs(ticks) > feet(10000))
+      throw new Error("Dimension is outside the 10,000-foot workspace.");
     return ticks;
   }
   let s = input
@@ -58,4 +64,32 @@ export function formatImperial(ticks: number, compact = false): string {
   const fraction = n ? `${n / gcd(n, 64)}/${64 / gcd(n, 64)}` : "";
   const tail = `${i}${fraction ? ` ${fraction}` : ""}"`;
   return `${ticks < 0 ? "-" : ""}${compact && f === 0 ? "" : `${f}' `}${tail}`;
+}
+
+export type DisplayUnit = "imperial" | "inches" | "mm" | "cm" | "m";
+export function formatLength(
+  ticks: number,
+  unit: DisplayUnit = "imperial",
+): string {
+  if (unit === "imperial") return formatImperial(ticks);
+  const value =
+    unit === "inches"
+      ? ticks / 64
+      : ((ticks / 64) * 25.4) / (unit === "m" ? 1000 : unit === "cm" ? 10 : 1);
+  return (
+    Number(
+      value.toFixed(
+        unit === "m" ? 4 : unit === "cm" ? 2 : unit === "mm" ? 1 : 4,
+      ),
+    ) + (unit === "inches" ? " in" : " " + unit)
+  );
+}
+export function parseLength(
+  text: string,
+  unit: DisplayUnit = "imperial",
+): number {
+  const raw = text.trim();
+  if (unit !== "imperial" && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw))
+    return parseImperial(raw + (unit === "inches" ? " in" : unit));
+  return parseImperial(raw);
 }

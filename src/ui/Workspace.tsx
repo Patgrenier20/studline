@@ -1,3 +1,7 @@
+import {
+  formatDisplay as formatImperial,
+  parseDisplay as parseImperial,
+} from "./units";
 import { useState, type PointerEvent } from "react";
 import {
   MousePointer2,
@@ -43,7 +47,6 @@ import {
   reverseWall,
   moveWall,
 } from "../core/wallEditing";
-import { formatImperial, parseImperial } from "../core/units";
 import { DimensionField } from "./Properties";
 import { updateOpening } from "../core/openings";
 import { Modal } from "./Modal";
@@ -99,7 +102,27 @@ export function ArchitecturalTools({ onRoom }: { onRoom: () => void }) {
       name: "Walls",
       icon: PanelTop,
       items: [
-        ["Straight wall", () => tool("wall")],
+        [
+          "Exterior wall",
+          () => {
+            s.set({ wallType: "exterior" });
+            tool("wall");
+          },
+        ],
+        [
+          "Interior wall",
+          () => {
+            s.set({ wallType: "interior" });
+            tool("wall");
+          },
+        ],
+        [
+          "Room divider / invisible wall",
+          () => {
+            s.set({ wallType: "divider" });
+            tool("wall");
+          },
+        ],
         ["Curved wall · planned", null],
         ["Railing · planned", null],
       ],
@@ -294,7 +317,7 @@ export function ProjectBrowser({ onOpen }: { onOpen: () => void }) {
                   onClick={() => select(wall.id, "wall")}
                 >
                   <PanelTop size={13} />
-                  {label}
+                  {label}{wall.wallType==="divider"?" · Divider":wall.wallType==="interior"?" · Interior":wall.wallType==="exterior"?" · Exterior":""}
                   <small>
                     {formatImperial(length(...wallPoints(s.project, wall)))}
                   </small>
@@ -444,7 +467,10 @@ export function LayerPanel() {
           </div>
         ),
       )}
-      <p>Locks protect edits. Doors/windows visibility affects plan symbols; 3D apertures remain.</p>
+      <p>
+        Locks protect edits. Doors/windows visibility affects plan symbols; 3D
+        apertures remain.
+      </p>
     </section>
   );
 }

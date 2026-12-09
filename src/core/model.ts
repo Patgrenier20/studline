@@ -18,7 +18,7 @@ export interface Wall {
   finishes?: WallFinishes;
   /** Physical exterior side relative to normal (-dy, dx). Omitted legacy values are inferred. */
   exteriorSide?: 1 | -1;
-  wallType?: "generic" | "exterior" | "interior";
+  wallType?: "generic" | "exterior" | "interior" | "divider";
   locked?: boolean;
 }
 export interface RoomSettings {
@@ -179,7 +179,7 @@ export function validateProject(value: unknown): asserts value is Project {
     if (w.finishes !== undefined && !validFinishes(w.finishes)) throw new Error("Invalid wall surface finishes.");
     const key = [w.start, w.end].sort().join("|");
     if ((w.exteriorSide !== undefined && w.exteriorSide !== 1 && w.exteriorSide !== -1) ||
-        (w.wallType !== undefined && !["generic","exterior","interior"].includes(w.wallType)) ||
+        (w.wallType !== undefined && !["generic","exterior","interior","divider"].includes(w.wallType)) ||
         (w.locked !== undefined && typeof w.locked !== "boolean")) throw new Error("Invalid wall reference, type or lock.");
     if (edges.has(key))
       throw new Error("A wall already connects these endpoints.");

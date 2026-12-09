@@ -35,9 +35,24 @@ function corner(p: Project, w: Wall, nodeId: string, side: number): Point {
   };
   const attached = p.floor.walls.filter(
     (other) =>
-      other.id !== w.id && (other.start === nodeId || other.end === nodeId),
+      other.id !== w.id &&
+      other.wallType !== "divider" &&
+      (other.start === nodeId || other.end === nodeId),
   );
-  if (attached.length !== 1) return base;
+  if (w.wallType === "divider") return origin;
+  if (!attached.length) return base;
+  // Follow the adjacent ray on this side of the junction. This also joins T/X branches.
+  attached.sort((left, right) => {
+    const angle = (wall: Wall) => {
+      const [a, b] = wallPoints(p, wall),
+        end = a.id === nodeId ? b : a;
+      const turn =
+        side *
+        (Math.atan2(end.y - origin.y, end.x - origin.x) - Math.atan2(d.y, d.x));
+      return (turn + Math.PI * 4) % (Math.PI * 2);
+    };
+    return angle(left) - angle(right);
+  });
   const other = attached[0],
     [c, e] = wallPoints(p, other),
     end = c.id === nodeId ? e : c;
@@ -105,18 +120,39 @@ export function wallMeshData(p: Project, w: Wall) {
     elevation: p.floor.elevation / FT,
   };
 }
-export function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+export function segmentsIntersect(
+  a: Point,
+  b: Point,
+  c: Point,
+  d: Point,
+): boolean {
   // Orientation alone incorrectly reports disjoint collinear runs as crossing.
-  if (Math.max(a.x, b.x) < Math.min(c.x, d.x) || Math.max(c.x, d.x) < Math.min(a.x, b.x) ||
-      Math.max(a.y, b.y) < Math.min(c.y, d.y) || Math.max(c.y, d.y) < Math.min(a.y, b.y)) return false;
-  const orient = (u: Point, v: Point, w: Point) => (v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x);
-  return orient(a,b,c)*orient(a,b,d) <= 0 && orient(c,d,a)*orient(c,d,b) <= 0;
+  if (
+    Math.max(a.x, b.x) < Math.min(c.x, d.x) ||
+    Math.max(c.x, d.x) < Math.min(a.x, b.x) ||
+    Math.max(a.y, b.y) < Math.min(c.y, d.y) ||
+    Math.max(c.y, d.y) < Math.min(a.y, b.y)
+  )
+    return false;
+  const orient = (u: Point, v: Point, w: Point) =>
+    (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+  return (
+    orient(a, b, c) * orient(a, b, d) <= 0 &&
+    orient(c, d, a) * orient(c, d, b) <= 0
+  );
 }
 export function signedArea(path: Point[]) {
-  return path.reduce((sum,a,i) => { const b=path[(i+1)%path.length]; return sum+a.x*b.y-b.x*a.y; },0)/2;
+  return (
+    path.reduce((sum, a, i) => {
+      const b = path[(i + 1) % path.length];
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0) / 2
+  );
 }
 /** One simple cycle only. Multi-room face extraction is a separate topology milestone. */
-export function closedLoop(p: Project): { points: Point[]; walls: Wall[] } | null {
+export function closedLoop(
+  p: Project,
+): { points: Point[]; walls: Wall[] } | null {
   const { nodes, walls } = p.floor;
   if (
     walls.length < 3 ||
@@ -128,7 +164,8 @@ export function closedLoop(p: Project): { points: Point[]; walls: Wall[] } | nul
   )
     return null;
   const seen = new Set<string>(),
-    path: Point[] = [], ordered: Wall[] = [];
+    path: Point[] = [],
+    ordered: Wall[] = [];
   let id = nodes[0].id,
     previous = "";
   while (!seen.has(id)) {
@@ -150,35 +187,55 @@ export function closedLoop(p: Project): { points: Point[]; walls: Wall[] } | nul
         b = path[(i + 1) % path.length],
         c = path[j],
         d = path[(j + 1) % path.length];
-      if (segmentsIntersect(a,b,c,d))
-        return null;
+      if (segmentsIntersect(a, b, c, d)) return null;
     }
-  return Math.abs(signedArea(path)) > 0 ? { points: path, walls: ordered } : null;
+  return Math.abs(signedArea(path)) > 0
+    ? { points: path, walls: ordered }
+    : null;
 }
 export function enclosedArea(p: Project): number | null {
-  const loop=closedLoop(p);
-  return loop ? Math.abs(signedArea(loop.points))/FT**2 : null;
+  const loop = closedLoop(p);
+  return loop ? Math.abs(signedArea(loop.points)) / FT ** 2 : null;
 }
 /** Actual inside faces of the supported simple, mitered enclosure. */
 export function interiorBoundary(p: Project): Point[] | null {
-  const loop=closedLoop(p);
+  const loop = closedLoop(p);
   if (!loop) return null;
-  const winding=Math.sign(signedArea(loop.points));
-  const edges=loop.walls.map((w,i) => {
-    const [a]=wallPoints(p,w), forward=length(a,loop.points[i])<0.01;
-    const poly=wallFootprint(p,w), side=winding*(forward?1:-1);
-    const edge=side===1 ? [poly[0],poly[1]] : [poly[3],poly[2]];
+  const winding = Math.sign(signedArea(loop.points));
+  const edges = loop.walls.map((w, i) => {
+    const [a] = wallPoints(p, w),
+      forward = length(a, loop.points[i]) < 0.01;
+    const poly = wallFootprint(p, w),
+      side = winding * (forward ? 1 : -1);
+    const edge = side === 1 ? [poly[0], poly[1]] : [poly[3], poly[2]];
     return forward ? edge : edge.reverse();
   });
-  if (edges.some((e,i) => length(e[1],edges[(i+1)%edges.length][0])>0.01)) return null;
-  const path=edges.map(e=>e[0]);
-  for(let i=0;i<path.length;i++) for(let j=i+2;j<path.length;j++) {
-    if(i===0&&j===path.length-1) continue;
-    if(segmentsIntersect(path[i],path[(i+1)%path.length],path[j],path[(j+1)%path.length])) return null;
-  }
-  if (signedArea(path)*winding<=0 || Math.abs(signedArea(path))>=Math.abs(signedArea(loop.points))) return null;
+  if (
+    edges.some((e, i) => length(e[1], edges[(i + 1) % edges.length][0]) > 0.01)
+  )
+    return null;
+  const path = edges.map((e) => e[0]);
+  for (let i = 0; i < path.length; i++)
+    for (let j = i + 2; j < path.length; j++) {
+      if (i === 0 && j === path.length - 1) continue;
+      if (
+        segmentsIntersect(
+          path[i],
+          path[(i + 1) % path.length],
+          path[j],
+          path[(j + 1) % path.length],
+        )
+      )
+        return null;
+    }
+  if (
+    signedArea(path) * winding <= 0 ||
+    Math.abs(signedArea(path)) >= Math.abs(signedArea(loop.points))
+  )
+    return null;
   return path;
 }
 export function interiorArea(p: Project): number | null {
-  const path=interiorBoundary(p); return path ? Math.abs(signedArea(path))/FT**2 : null;
+  const path = interiorBoundary(p);
+  return path ? Math.abs(signedArea(path)) / FT ** 2 : null;
 }

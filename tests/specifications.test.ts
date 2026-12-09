@@ -53,9 +53,9 @@ describe("room specification and polygon selection",()=>{
     expect(detectRooms(broken)).toEqual([]);expect(broken.floor.rooms).toEqual(named.floor.rooms);
     expect(()=>validateProject(broken)).not.toThrow();expect(()=>updateRoom(broken,r.key,settings)).toThrow(/no longer enclosed/);
   });
-  it("rejects unsupported partition topology and crossing outlines instead of inventing room areas",()=>{
+  it("detects partition rooms and rejects unconnected crossing outlines",()=>{
     const p=rectangleRoom(),[a]=wallPoints(p,p.floor.walls[0]),[,b]=wallPoints(p,p.floor.walls[1]);
-    expect(detectRooms(addWall(p,a,b,DEFAULT_WALL))).toEqual([]);
+    expect(detectRooms(addWall(p,a,b,DEFAULT_WALL))).toHaveLength(2);
     expect(detectRooms(polygon([[0,0],[10,10],[10,0],[0,10]]))).toEqual([]);
   });
   it("round trips metadata and old schema-2 geometry without a destructive migration",()=>{

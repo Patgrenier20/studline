@@ -60,7 +60,7 @@ export function SoftwareModel({
       size = Math.max((b.maxX - b.minX) / FT, (b.maxY - b.minY) / FT, 12),
       height = Math.max(
         ...project.floor.walls
-          .filter(() => ws.layers.walls.visible)
+          .filter(w => ws.layers.walls.visible && w.wallType !== "divider")
           .map((w) => w.height / FT),
         9,
       ),
@@ -84,7 +84,7 @@ export function SoftwareModel({
     scene.add(light);
     const objects: Mesh[] = [];
     for (const wall of project.floor.walls.filter(
-      () => ws.layers.walls.visible,
+      w => ws.layers.walls.visible && w.wallType !== "divider",
     )) {
       const mesh = new Mesh(
         createWallGeometry(project, wall),
@@ -177,7 +177,7 @@ export function SoftwareModel({
     const context = rendererRef.current;
     if (!context) return;
     for (const wall of project.floor.walls.filter(
-      () => ws.layers.walls.visible,
+      w => ws.layers.walls.visible && w.wallType !== "divider",
     )) {
       const mesh = context.scene.children.find(
         (o) => o.userData.wallId === wall.id,

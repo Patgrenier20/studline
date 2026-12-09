@@ -149,7 +149,7 @@ function intersectLines(a:Point,b:Point,c:Point,d:Point):Point|null {
   return {x:a.x+t*dx,y:a.y+t*dy};
 }
 /** Offset a drawn reference chain; adjust shared corners in the same atomic command. */
-export function addReferencedWall(p:Project,a:Point,b:Point,ref:WallReference,defaults:Pick<Wall,"height"|"thickness"|"material">,exterior:1|-1=-1) {
+export function addReferencedWall(p:Project,a:Point,b:Point,ref:WallReference,defaults:Pick<Wall,"height"|"thickness"|"material"> & Partial<Pick<Wall,"wallType"|"finishes">>,exterior:1|-1=-1) {
   if(ref==="centerline") return addWall(p,a,b,defaults);
   const span=length(a,b); if(span<inches(1)) throw new Error("Wall length must be at least one inch.");
   const d={x:(b.x-a.x)/span,y:(b.y-a.y)/span}, n={x:-d.y,y:d.x};

@@ -37,6 +37,7 @@ export function validateOpenings(p: Project): void {
       throw new Error("Invalid or duplicate opening ID.");
     ids.add(o.id);
     const host = p.floor.walls.find(w => w.id === o.wallId);
+    if (host?.wallType === "divider") throw new Error("Room dividers cannot host doors or windows.");
     if (!host) throw new Error("Every opening must reference an existing wall.");
     if (!(["door", "window"] as unknown[]).includes(o.kind) ||
         !(["start", "end"] as unknown[]).includes(o.hinge) ||

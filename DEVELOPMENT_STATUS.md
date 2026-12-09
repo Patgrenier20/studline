@@ -56,3 +56,11 @@ Manual browser evidence is separate from automated tests. Screenshots and exact 
 2. Associative dimensions, explicit room clear-width editing and wall construction layers.
 3. Room floors/ceilings and multi-level datums, then door/window assemblies and roofs.
 4. Orthographic elevations/sections and documentation/export systems.
+
+## December 9, 2026 update
+
+Workspace settings now persist display units, grid spacing, drafting toggles, and the default wall tool in browser preferences. Model coordinates retain the existing integer tick representation for old-file compatibility. Explicit dimension suffixes override the selected default input unit.
+
+Wall drawing now normalizes centerline intersections during committed edits, splits hosts, welds exact shared junctions, and preserves opening offsets transactionally. The room finder walks bounded faces of the resulting network, including invisible divider boundaries. Intersection edits can be undone/redone with the existing project history.
+
+Browser checks covered a 100 mm grid, metric dimensions, a divider closing two room regions without a 3D barrier, and drywall defaults on both interior wall faces. Surface finishes remain finish metadata and rendered colors, with existing per-side customization.

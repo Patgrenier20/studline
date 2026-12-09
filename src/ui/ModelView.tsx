@@ -185,7 +185,7 @@ export default function ModelView({
                 position={[cx, -0.02, cz]}
               />
               {s.project.floor.walls
-                .filter(() => ws.layers.walls.visible)
+                .filter(w => ws.layers.walls.visible && w.wallType !== "divider")
                 .map((w) => (
                   <WallMesh key={w.id} project={s.project} wall={w} />
                 ))}

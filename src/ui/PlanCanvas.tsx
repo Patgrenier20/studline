@@ -1,3 +1,9 @@
+import { formatArea } from "./units";
+import { defaultFinishes } from "../core/materials";
+import {
+  formatDisplay as formatImperial,
+  parseDisplay as parseImperial,
+} from "./units";
 import { useWorkspace } from "../state/workspace";
 import {
   useEffect,
@@ -34,7 +40,7 @@ import {
   wallDirection,
 } from "../core/wallEditing";
 import { OpeningSymbol } from "./OpeningSymbol";
-import { FT, formatImperial, parseImperial } from "../core/units";
+import { FT } from "../core/units";
 import {
   draftPoint,
   openEndpoints,
@@ -240,7 +246,10 @@ export function PlanCanvas() {
     shift = false,
   ) {
     const guideProject = s.project;
-    if (s.tool === "measure" && s.snap) {
+    if (
+      (s.tool === "measure" || (s.tool === "wall" && (!base || !s.ortho))) &&
+      s.snap
+    ) {
       const hit = hitWallReference(
         s.project,
         pt,
@@ -270,14 +279,13 @@ export function PlanCanvas() {
   }
   function placeWall(end: Point) {
     if (!start) return;
-    const next = addReferencedWall(
-      s.project,
-      start,
-      end,
-      draftReference,
-      s.defaults,
-    );
-    if(!s.commit(next, "Draw wall")) throw new Error(useEditor.getState().notice);
+    const next = addReferencedWall(s.project, start, end, draftReference, {
+      ...s.defaults,
+      wallType: s.wallType,
+      finishes: defaultFinishes(s.wallType),
+    });
+    if (!s.commit(next, "Draw wall"))
+      throw new Error(useEditor.getState().notice);
     const connects = s.project.floor.walls.some((w) =>
       referenceSegment(s.project, w, draftReference).some(
         (n) => length(n, end) <= 1,
@@ -347,7 +355,7 @@ export function PlanCanvas() {
         s.tool,
         placement.opening.offset,
       );
-      if(!s.commit(next, `Add ${s.tool} opening`)) return;
+      if (!s.commit(next, `Add ${s.tool} opening`)) return;
       s.set({ selected: next.floor.openings.at(-1)!.id, tool: "select" });
       return;
     }
@@ -851,13 +859,26 @@ export function PlanCanvas() {
                   <g key={index}>
                     <polygon
                       points={polygon}
-                      fill={active ? "#a9cce9" : "#b9bec4"}
+                      fill={
+                        w.wallType === "divider"
+                          ? "none"
+                          : active
+                            ? "#a9cce9"
+                            : w.wallType === "interior"
+                              ? "#deddd6"
+                              : "#b9bec4"
+                      }
                       stroke={active ? "#174f7c" : "#343e48"}
                       strokeWidth={1.5 / cam.scale}
+                      strokeDasharray={
+                        w.wallType === "divider"
+                          ? `${7 / cam.scale} ${5 / cam.scale}`
+                          : undefined
+                      }
                     />
                     <polygon
                       points={polygon}
-                      fill="url(#hatch)"
+                      fill={w.wallType === "divider" ? "none" : "url(#hatch)"}
                       pointerEvents="none"
                     />
                   </g>
@@ -941,10 +962,7 @@ export function PlanCanvas() {
                 textAnchor="middle"
                 fontSize={18 / cam.scale}
               >
-                {room.area.toLocaleString(undefined, {
-                  maximumFractionDigits: 2,
-                })}{" "}
-                sq ft
+                {formatArea(room.area)}
               </text>
               <text
                 className="room-label-hint"
@@ -1140,7 +1158,11 @@ export function PlanCanvas() {
           }}
         >
           <div className="draft-heading">
-            DRAW WALL{" "}
+            {s.wallType === "divider"
+              ? "ROOM DIVIDER"
+              : s.wallType === "interior"
+                ? "INTERIOR WALL"
+                : "EXTERIOR WALL"}{" "}
             <span>
               {draftEnd
                 ? formatImperial(length(start, draftEnd))

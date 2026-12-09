@@ -56,7 +56,7 @@ export function CadMenus({
       { label: "Select objects", action: tool("select") },
       { label: "Measure distance", action: tool("measure") },
       { label: "Pan", action: tool("pan") },
-      { label: "Drawing preferences…", action: () => onDialog("settings") },
+      { label: "Global workspace settings…", action: () => onDialog("settings") },
     ],
     "3D": [
       { label: "Open 3D model", action: () => s.set({ view: "model" }) },

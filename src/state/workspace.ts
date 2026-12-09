@@ -1,9 +1,17 @@
+import { type DisplayUnit, inches } from "../core/units";
 import { create } from "zustand";
 import type { WallReference } from "../core/wallEditing";
 export type LayerKey = "walls" | "doors" | "windows" | "rooms" | "dimensions";
 export type Layers = Record<LayerKey, { visible: boolean; locked: boolean }>;
 export type WorkspaceView = "plan" | "model" | "overview";
 export interface WorkspacePreferences {
+  defaultWallType: "exterior" | "interior" | "divider";
+  unit: DisplayUnit;
+  grid: number;
+  showGrid: boolean;
+  snap: boolean;
+  ortho: boolean;
+  dimensions: boolean;
   leftWidth: number;
   rightWidth: number;
   showBrowser: boolean;
@@ -26,6 +34,13 @@ const defaultLayers = (): Layers =>
     ]),
   ) as Layers;
 const defaults: WorkspacePreferences = {
+  defaultWallType: "exterior",
+  unit: "imperial",
+  grid: inches(6),
+  showGrid: true,
+  snap: true,
+  ortho: true,
+  dimensions: true,
   leftWidth: 230,
   rightWidth: 280,
   showBrowser: true,
@@ -47,6 +62,23 @@ function restore(): WorkspacePreferences {
     }
     return {
       ...defaults,
+      defaultWallType: ["exterior", "interior", "divider"].includes(
+        p.defaultWallType,
+      )
+        ? p.defaultWallType
+        : "exterior",
+      unit: ["imperial", "inches", "mm", "cm", "m"].includes(p.unit)
+        ? p.unit
+        : "imperial",
+      grid:
+        Number.isSafeInteger(p.grid) && p.grid >= 1 && p.grid <= inches(1200)
+          ? p.grid
+          : inches(6),
+      ...Object.fromEntries(
+        ["showGrid", "snap", "ortho", "dimensions"]
+          .filter((k) => typeof p[k] === "boolean")
+          .map((k) => [k, p[k]]),
+      ),
       leftWidth: Math.max(190, Math.min(340, Number(p.leftWidth) || 230)),
       rightWidth: Math.max(230, Math.min(400, Number(p.rightWidth) || 280)),
       showBrowser: typeof p.showBrowser === "boolean" ? p.showBrowser : true,

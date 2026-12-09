@@ -1,4 +1,14 @@
-import { api, cloudEnabled, openCloud, useCloud, type ProjectSummary } from "./storage/cloud";
+import {
+  formatDisplay as formatImperial,
+  parseDisplay as parseImperial,
+} from "./ui/units";
+import {
+  api,
+  cloudEnabled,
+  openCloud,
+  useCloud,
+  type ProjectSummary,
+} from "./storage/cloud";
 import {
   lazy,
   Suspense,
@@ -44,7 +54,7 @@ import {
   ResizeHandle,
 } from "./ui/Workspace";
 import { bounds } from "./core/geometry";
-import { formatImperial, parseImperial, feet, inches } from "./core/units";
+import { feet, inches } from "./core/units";
 import { importProject, listProjects, serialize } from "./storage/projects";
 import "./styles.css";
 const ModelView = lazy(() => import("./ui/ModelView"));
@@ -81,24 +91,30 @@ export function ProjectDialog({
   kind: Exclude<Dialog, null>;
   close: () => void;
 }) {
+  const ws = useWorkspace();
   const s = useEditor(),
     [name, setName] = useState("Untitled residence"),
     [width, setWidth] = useState("20'"),
     [depth, setDepth] = useState("16'"),
-    [projectType,setProjectType] = useState("New construction"),
-    [location,setLocation] = useState(""),
-    [notes,setNotes] = useState(""),
-    [floorName,setFloorName] = useState("Ground floor"),
-    [elevation,setElevation] = useState(0),
-    [template,setTemplate] = useState("blank"),
-    [cloudProjects,setCloudProjects] = useState<ProjectSummary[]>([]),
+    [projectType, setProjectType] = useState("New construction"),
+    [location, setLocation] = useState(""),
+    [notes, setNotes] = useState(""),
+    [floorName, setFloorName] = useState("Ground floor"),
+    [elevation, setElevation] = useState(0),
+    [template, setTemplate] = useState("blank"),
+    [cloudProjects, setCloudProjects] = useState<ProjectSummary[]>([]),
     [error, setError] = useState(""),
     [projects, setProjects] = useState<Project[]>([]),
     [newDefaults, setNewDefaults] = useState(s.defaults),
     upload = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (kind === "open") {
-      if (cloudEnabled()) { void api<ProjectSummary[]>("projects").then(setCloudProjects,e=>setError(e.message)); return; }
+      if (cloudEnabled()) {
+        void api<ProjectSummary[]>("projects").then(setCloudProjects, (e) =>
+          setError(e.message),
+        );
+        return;
+      }
       try {
         setProjects(listProjects());
       } catch {
@@ -112,7 +128,7 @@ export function ProjectDialog({
     new: "Start a new project",
     open: "Your projects",
     room: "Add a precise room",
-    settings: "Drawing preferences",
+    settings: "Global workspace settings",
     help: "A little guidance",
   };
   return (
@@ -128,17 +144,36 @@ export function ProjectDialog({
               return;
             }
             try {
-              let project=createProject(name);
-              project.floor.name=floorName.trim() || "Ground floor";
-              project.floor.elevation=elevation;
-              project.setup={projectType,location:location.trim(),notes:notes.trim(),wallHeight:newDefaults.height,wallThickness:newDefaults.thickness};
-              if(template==="rectangle") {
-                const w=parseImperial(width), d=parseImperial(depth);
-                if(w<feet(1)||d<feet(1)||w>feet(1000)||d>feet(1000)) throw new Error("Starter room dimensions must be 1–1,000 feet.");
-                project=rectangle(project,w,d,{x:0,y:0},newDefaults);
+              let project = createProject(name);
+              project.floor.name = floorName.trim() || "Ground floor";
+              project.floor.elevation = elevation;
+              project.setup = {
+                projectType,
+                location: location.trim(),
+                notes: notes.trim(),
+                wallHeight: newDefaults.height,
+                wallThickness: newDefaults.thickness,
+              };
+              if (template === "rectangle") {
+                const w = parseImperial(width),
+                  d = parseImperial(depth);
+                if (
+                  w < feet(1) ||
+                  d < feet(1) ||
+                  w > feet(1000) ||
+                  d > feet(1000)
+                )
+                  throw new Error(
+                    "Starter room dimensions must be 1–1,000 feet.",
+                  );
+                project = rectangle(project, w, d, { x: 0, y: 0 }, newDefaults);
               }
-              if (!s.replace(project)) throw new Error(useEditor.getState().notice);
-            } catch (error) {setError((error as Error).message);return;}
+              if (!s.replace(project))
+                throw new Error(useEditor.getState().notice);
+            } catch (error) {
+              setError((error as Error).message);
+              return;
+            }
             close();
           }}
         >
@@ -156,19 +191,87 @@ export function ProjectDialog({
             />
           </label>
           <div className="field-row">
-            <label className="field"><span>Project type</span><select value={projectType} onChange={e=>setProjectType(e.target.value)}><option>New construction</option><option>Renovation</option><option>Addition</option><option>Existing conditions</option><option>Concept study</option></select></label>
-            <label className="field"><span>Site or location (optional)</span><input maxLength={160} value={location} onChange={e=>setLocation(e.target.value)} /></label>
+            <label className="field">
+              <span>Project type</span>
+              <select
+                value={projectType}
+                onChange={(e) => setProjectType(e.target.value)}
+              >
+                <option>New construction</option>
+                <option>Renovation</option>
+                <option>Addition</option>
+                <option>Existing conditions</option>
+                <option>Concept study</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Site or location (optional)</span>
+              <input
+                maxLength={160}
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+              />
+            </label>
           </div>
-          <label className="field"><span>Scope or notes (optional)</span><textarea rows={2} maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)} /></label>
+          <label className="field">
+            <span>Scope or notes (optional)</span>
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </label>
           <div className="field-row">
-            <label className="field"><span>Floor name</span><input required maxLength={120} value={floorName} onChange={e=>setFloorName(e.target.value)} /></label>
-            <DimensionField label="Floor elevation" value={elevation} onChange={n=>{if(Math.abs(n)>feet(1000)) throw new Error("Use an elevation within ±1,000 feet.");setElevation(n);}} />
+            <label className="field">
+              <span>Floor name</span>
+              <input
+                required
+                maxLength={120}
+                value={floorName}
+                onChange={(e) => setFloorName(e.target.value)}
+              />
+            </label>
+            <DimensionField
+              label="Floor elevation"
+              value={elevation}
+              onChange={(n) => {
+                if (Math.abs(n) > feet(1000))
+                  throw new Error("Use an elevation within ±1,000 feet.");
+                setElevation(n);
+              }}
+            />
           </div>
-          <label className="field"><span>Starting plan</span><select value={template} onChange={e=>setTemplate(e.target.value)}><option value="blank">Blank plan</option><option value="rectangle">Rectangular room</option></select></label>
-          {template==="rectangle"&&<div className="field-row">
-            <label className="field"><span>Room width</span><input required value={width} onChange={e=>setWidth(e.target.value)}/></label>
-            <label className="field"><span>Room depth</span><input required value={depth} onChange={e=>setDepth(e.target.value)}/></label>
-          </div>}
+          <label className="field">
+            <span>Starting plan</span>
+            <select
+              value={template}
+              onChange={(e) => setTemplate(e.target.value)}
+            >
+              <option value="blank">Blank plan</option>
+              <option value="rectangle">Rectangular room</option>
+            </select>
+          </label>
+          {template === "rectangle" && (
+            <div className="field-row">
+              <label className="field">
+                <span>Room width</span>
+                <input
+                  required
+                  value={width}
+                  onChange={(e) => setWidth(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>Room depth</span>
+                <input
+                  required
+                  value={depth}
+                  onChange={(e) => setDepth(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
           <div className="field-row">
             <DimensionField
               label="New wall height"
@@ -208,7 +311,8 @@ export function ProjectDialog({
                   ? { x: b.maxX + feet(4), y: b.minY }
                   : { x: 0, y: 0 };
               const next = rectangle(s.project, w, d, origin, s.defaults);
-              if(!s.commit(next, "Create rectangular room")) throw new Error(useEditor.getState().notice);
+              if (!s.commit(next, "Create rectangular room"))
+                throw new Error(useEditor.getState().notice);
               s.set({
                 fitToken: s.fitToken + 1,
                 selected: null,
@@ -251,10 +355,31 @@ export function ProjectDialog({
       )}
       {kind === "open" && (
         <>
-          {cloudEnabled() && <div className="project-list">{cloudProjects.map(p=><button key={p.id} onClick={()=>void openCloud(p.id).then(project=>{s.replace(project,false);close();},e=>setError(e.message))}>{p.name}</button>)}</div>}
+          {cloudEnabled() && (
+            <div className="project-list">
+              {cloudProjects.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() =>
+                    void openCloud(p.id).then(
+                      (project) => {
+                        s.replace(project, false);
+                        close();
+                      },
+                      (e) => setError(e.message),
+                    )
+                  }
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="modal-intro">
-            {cloudEnabled()?"Projects are stored in your account.":"Projects saved in this browser."} Import a Studline JSON file to
-            continue work from another device.
+            {cloudEnabled()
+              ? "Projects are stored in your account."
+              : "Projects saved in this browser."}{" "}
+            Import a Studline JSON file to continue work from another device.
           </p>
           <div className="project-list">
             {cloudEnabled() ? null : projects.length ? (
@@ -319,20 +444,49 @@ export function ProjectDialog({
       {kind === "settings" && (
         <>
           <p className="modal-intro">
-            Tune your drafting workspace. Model coordinates are stored to 1/64
-            inch; these settings control drawing assistance.
+            Choose your units and drafting preferences. Bare numerical input
+            uses the selected unit. Explicit unit suffixes work in every mode.
+            Preferences are retained in this browser.
           </p>
           <label className="field">
-            <span>Snap grid spacing</span>
+            <span>Workspace unit of measure</span>
             <select
-              value={s.grid}
-              onChange={(e) => s.set({ grid: Number(e.target.value) })}
+              aria-label="Workspace unit of measure"
+              value={ws.unit}
+              onChange={(e) =>
+                ws.set({ unit: e.target.value as typeof ws.unit })
+              }
             >
-              {[1, 3, 6, 12, 24].map((n) => (
-                <option key={n} value={inches(n)}>
-                  {n} inches
-                </option>
-              ))}
+              <option value="imperial">Feet and inches</option>
+              <option value="inches">Decimal inches</option>
+              <option value="mm">Millimeters</option>
+              <option value="cm">Centimeters</option>
+              <option value="m">Meters</option>
+            </select>
+          </label>
+          <DimensionField
+            label="Grid spacing"
+            value={s.grid}
+            onChange={(n) => {
+              if (n < 1 || n > inches(1200))
+                throw new Error(
+                  "Grid spacing must be positive and no more than 100 feet.",
+                );
+              s.set({ grid: n });
+            }}
+          />
+          <label className="field">
+            <span>Default wall tool</span>
+            <select
+              value={s.wallType}
+              aria-label="Default wall tool"
+              onChange={(e) =>
+                s.set({ wallType: e.target.value as typeof s.wallType })
+              }
+            >
+              <option value="exterior">Exterior — drywall / cladding</option>
+              <option value="interior">Interior — drywall both sides</option>
+              <option value="divider">Room divider — invisible in 3D</option>
             </select>
           </label>
           {[
@@ -373,7 +527,12 @@ export function ProjectDialog({
               ["Esc", "Finish or cancel drawing"],
               ["Ctrl / ⌘ Z", "Undo"],
               ["Ctrl / ⌘ Shift Z", "Redo"],
-              ["Ctrl / ⌘ S", cloudEnabled() ? "Save to your account" : "Save to this browser"],
+              [
+                "Ctrl / ⌘ S",
+                cloudEnabled()
+                  ? "Save to your account"
+                  : "Save to this browser",
+              ],
               ["Delete", "Delete selected wall or opening"],
             ].map(([key, label]) => (
               <div key={key}>
@@ -409,19 +568,23 @@ export function ProjectDialog({
     </Modal>
   );
 }
-export default function App({startNew=false}:{startNew?:boolean}) {
+export default function App({ startNew = false }: { startNew?: boolean }) {
   const s = useEditor(),
-    [dialog, setDialog] = useState<Dialog>(startNew?"new":null),
-    cloudStatus=useCloud(x=>x.status),
+    [dialog, setDialog] = useState<Dialog>(startNew ? "new" : null),
+    cloudStatus = useCloud((x) => x.status),
     ws = useWorkspace(),
     showProperties = ws.showInspector;
   const setShowProperties = (value: boolean) =>
     ws.set({ showInspector: value });
   useEffect(() => {
-    if(!cloudEnabled()) return;
+    if (!cloudEnabled()) return;
     return useEditor.subscribe((state, previous) => {
       if (state.project.id !== previous.project.id) {
-        history.replaceState(null, "", "/workspace?project=" + encodeURIComponent(state.project.id));
+        history.replaceState(
+          null,
+          "",
+          "/workspace?project=" + encodeURIComponent(state.project.id),
+        );
       }
     });
   }, []);
@@ -493,7 +656,7 @@ export default function App({startNew=false}:{startNew?:boolean}) {
       <header className="app-header">
         <a
           className="brand"
-          href={cloudEnabled()?"/dashboard":"/"}
+          href={cloudEnabled() ? "/dashboard" : "/"}
           aria-label="Studline home"
         >
           <img src="/mark.svg" alt="" />
@@ -507,7 +670,11 @@ export default function App({startNew=false}:{startNew?:boolean}) {
         </div>
         <span className={`save-status ${s.saveError ? "warning" : ""}`}>
           <span className="tiny-dot" />
-          {s.saveError ? "Save needs attention" : cloudEnabled() ? cloudStatus || "Account workspace" : "Saved in browser"}
+          {s.saveError
+            ? "Save needs attention"
+            : cloudEnabled()
+              ? cloudStatus || "Account workspace"
+              : "Saved in browser"}
         </span>
         <div className="header-actions">
           <button onClick={() => setDialog("new")}>
@@ -611,14 +778,25 @@ export default function App({startNew=false}:{startNew?:boolean}) {
             value={s.grid}
             onChange={(e) => s.set({ grid: Number(e.target.value) })}
           >
-            {[1, 3, 6, 12, 24].map((n) => (
-              <option key={n} value={inches(n)}>
-                {n}″
-              </option>
-            ))}
+            {[
+              ...new Set([
+                s.grid,
+                ...(ws.unit === "mm" || ws.unit === "cm" || ws.unit === "m"
+                  ? [50, 100, 250, 500, 1000].map((n) =>
+                      Math.round((n / 25.4) * 64),
+                    )
+                  : [1, 3, 6, 12, 24].map(inches)),
+              ]),
+            ]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {formatImperial(n)}
+                </option>
+              ))}
           </select>
           <IconButton
-            label="Drawing preferences"
+            label="Global workspace settings"
             onClick={() => setDialog("settings")}
           >
             <Settings2 size={16} />
@@ -701,7 +879,13 @@ export default function App({startNew=false}:{startNew?:boolean}) {
             <i />Y {formatImperial(s.cursor.y)}
           </span>
           <span className="status-divider" />
-          <span>Feet & inches</span>
+          <span>
+            {ws.unit === "imperial"
+              ? "Feet & inches"
+              : ws.unit === "inches"
+                ? "Inches"
+                : ws.unit}
+          </span>
           <span className={`snap-status ${s.snap ? "on" : ""}`}>
             {s.snap ? <Check size={12} /> : null}{" "}
             {s.snap ? "Snap on" : "Snap off"}

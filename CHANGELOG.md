@@ -59,3 +59,11 @@ Single-floor shared-wall model, precise imperial units, SVG plan editor, GPU/sof
 - Added a public home page, ChatGPT sign-in, Studline profile creation, and a project dashboard.
 - Added account-owned cloud projects with revision checks and JSON import.
 - Expanded new-project setup with project details, floor elevation, and an optional starter room.
+
+## Workspace units and connected walls — December 9, 2026
+
+- Added persistent global workspace units (feet/inches, decimal inches, millimeters, centimeters, meters), custom grid spacing, and drafting toggles.
+- Added exterior, interior, and invisible room-divider drawing options. Interior defaults use drywall on both sides; exterior defaults use interior drywall and exterior siding.
+- Added atomic T/X intersection splitting, shared junctions, branch-aware corner miters, and connected-network room detection. Openings retain their positions when hosts split. Intersections crossing an opening or a fixed wall are rejected with an explanation.
+- Room dividers show dashed boundaries in plan and are omitted from both 3D renderers.
+- Verified 143 tests, a production build, API account checks, and browser interaction with metric settings, divider room detection, and wall finish defaults.

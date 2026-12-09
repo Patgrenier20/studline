@@ -1,4 +1,4 @@
-import { length, type Point, type Project } from "./model";
+import { length, wallPoints, type Point, type Project } from "./model";
 import { snapPoint } from "./geometry";
 import { inches } from "./units";
 
@@ -20,6 +20,16 @@ export function draftPoint(point: Point, project: Project, grid: number, toleran
       .map(n => ({ n, distance: Math.abs(n[axis] - projected[axis]) }))
       .filter(n => n.distance <= tolerance).sort((a,b) => a.distance - b.distance || a.n.id.localeCompare(b.n.id))[0];
     if (endpoint) return { point: { x: endpoint.n.x, y: endpoint.n.y }, kind: "endpoint" };
+    const intersections=project.floor.walls.flatMap(w=>{
+      const [a,b]=wallPoints(project,w),span=b[fixed]-a[fixed];
+      if(Math.abs(span)<1)return [];
+      const t=(base[fixed]-a[fixed])/span;
+      if(t<0||t>1)return [];
+      const value=a[axis]+(b[axis]-a[axis])*t;
+      return Math.abs(value-projected[axis])<=tolerance && Math.abs(value-base[axis])>=inches(1)
+        ? [{point:{...base,[axis]:Math.round(value)},distance:Math.abs(value-projected[axis])}] : [];
+    }).sort((a,b)=>a.distance-b.distance);
+    if(intersections.length)return {point:intersections[0].point,kind:"alignment"};
     const alignment = candidates.filter(n => Math.abs(n[axis] - base[axis]) >= inches(1))
       .map(n => ({ n, distance: Math.abs(n[axis] - projected[axis]) }))
       .filter(n => n.distance <= tolerance).sort((a,b) => a.distance - b.distance || a.n.id.localeCompare(b.n.id))[0];
